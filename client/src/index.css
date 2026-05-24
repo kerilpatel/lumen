@@ -1,0 +1,387 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* LIGHT MODE — warm stone neutrals + restrained amber accent */
+:root {
+  --button-outline: rgba(28, 25, 23, 0.1);
+  --badge-outline: rgba(28, 25, 23, 0.05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(28, 25, 23, 0.035);
+  --elevate-2: rgba(28, 25, 23, 0.075);
+
+  /* Warm cream backgrounds, stone foregrounds, amber accent (H≈36, S≈54%, L≈48%) */
+  --background: 36 22% 97%;
+  --foreground: 28 14% 14%;
+  --border: 32 12% 88%;
+  --card: 36 30% 99%;
+  --card-foreground: 28 14% 14%;
+  --card-border: 32 12% 91%;
+  --sidebar: 34 18% 95%;
+  --sidebar-foreground: 28 14% 18%;
+  --sidebar-border: 32 12% 89%;
+  --sidebar-primary: 36 54% 48%;
+  --sidebar-primary-foreground: 36 30% 99%;
+  --sidebar-accent: 34 16% 90%;
+  --sidebar-accent-foreground: 28 14% 14%;
+  --sidebar-ring: 36 54% 48%;
+  --popover: 36 28% 98%;
+  --popover-foreground: 28 14% 14%;
+  --popover-border: 32 12% 88%;
+  --primary: 36 54% 48%;
+  --primary-foreground: 36 30% 99%;
+  --secondary: 32 14% 92%;
+  --secondary-foreground: 28 14% 14%;
+  --muted: 32 14% 93%;
+  --muted-foreground: 28 8% 42%;
+  --accent: 36 30% 91%;
+  --accent-foreground: 28 14% 14%;
+  --destructive: 8 70% 46%;
+  --destructive-foreground: 36 30% 99%;
+  --input: 32 12% 82%;
+  --ring: 36 54% 48%;
+  --chart-1: 36 54% 48%;
+  --chart-2: 18 56% 50%;
+  --chart-3: 165 30% 38%;
+  --chart-4: 220 18% 48%;
+  --chart-5: 280 22% 50%;
+  --font-sans: "Inter", "DM Sans", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", "Lora", Georgia, serif;
+  --font-mono: "IBM Plex Mono", "JetBrains Mono", Menlo, monospace;
+  --radius: 0.5rem;
+  --shadow-2xs: 0px 1px 0px 0px hsl(28 14% 14% / 0.02);
+  --shadow-xs: 0px 1px 2px 0px hsl(28 14% 14% / 0.04);
+  --shadow-sm: 0px 1px 2px 0px hsl(28 14% 14% / 0.05), 0px 1px 3px -1px hsl(28 14% 14% / 0.04);
+  --shadow: 0px 2px 4px 0px hsl(28 14% 14% / 0.06), 0px 1px 2px -1px hsl(28 14% 14% / 0.04);
+  --shadow-md: 0px 4px 8px 0px hsl(28 14% 14% / 0.07), 0px 2px 4px -2px hsl(28 14% 14% / 0.05);
+  --shadow-lg: 0px 8px 16px 0px hsl(28 14% 14% / 0.08), 0px 4px 8px -4px hsl(28 14% 14% / 0.06);
+  --shadow-xl: 0px 12px 24px 0px hsl(28 14% 14% / 0.1), 0px 8px 16px -8px hsl(28 14% 14% / 0.06);
+  --shadow-2xl: 0px 24px 48px 0px hsl(28 14% 14% / 0.16);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(
+    from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(
+    from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(
+    from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(
+    from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(
+    from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(
+    from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(
+    from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+}
+
+.dark {
+  --button-outline: rgba(245, 240, 230, 0.1);
+  --badge-outline: rgba(245, 240, 230, 0.05);
+  --opaque-button-border-intensity: 9;
+  --elevate-1: rgba(245, 240, 230, 0.04);
+  --elevate-2: rgba(245, 240, 230, 0.09);
+
+  --background: 28 10% 9%;
+  --foreground: 36 22% 94%;
+  --border: 28 8% 18%;
+  --card: 28 10% 11%;
+  --card-foreground: 36 22% 94%;
+  --card-border: 28 8% 16%;
+  --sidebar: 28 10% 12%;
+  --sidebar-foreground: 36 18% 92%;
+  --sidebar-border: 28 8% 17%;
+  --sidebar-primary: 36 56% 60%;
+  --sidebar-primary-foreground: 28 14% 10%;
+  --sidebar-accent: 28 8% 18%;
+  --sidebar-accent-foreground: 36 22% 94%;
+  --sidebar-ring: 36 56% 60%;
+  --popover: 28 10% 13%;
+  --popover-foreground: 36 22% 94%;
+  --popover-border: 28 8% 19%;
+  --primary: 36 56% 60%;
+  --primary-foreground: 28 14% 10%;
+  --secondary: 28 8% 19%;
+  --secondary-foreground: 36 22% 94%;
+  --muted: 28 8% 20%;
+  --muted-foreground: 32 10% 65%;
+  --accent: 28 8% 22%;
+  --accent-foreground: 36 22% 94%;
+  --destructive: 8 65% 52%;
+  --destructive-foreground: 36 22% 96%;
+  --input: 28 8% 28%;
+  --ring: 36 56% 60%;
+  --chart-1: 36 56% 60%;
+  --chart-2: 18 58% 62%;
+  --chart-3: 165 36% 56%;
+  --chart-4: 220 22% 64%;
+  --chart-5: 280 26% 66%;
+  --shadow-2xs: 0px 1px 0px 0px hsl(0 0% 0% / 0.2);
+  --shadow-xs: 0px 1px 2px 0px hsl(0 0% 0% / 0.3);
+  --shadow-sm: 0px 1px 2px 0px hsl(0 0% 0% / 0.35), 0px 1px 3px -1px hsl(0 0% 0% / 0.3);
+  --shadow: 0px 2px 4px 0px hsl(0 0% 0% / 0.4), 0px 1px 2px -1px hsl(0 0% 0% / 0.3);
+  --shadow-md: 0px 4px 8px 0px hsl(0 0% 0% / 0.45), 0px 2px 4px -2px hsl(0 0% 0% / 0.3);
+  --shadow-lg: 0px 8px 16px 0px hsl(0 0% 0% / 0.5), 0px 4px 8px -4px hsl(0 0% 0% / 0.35);
+  --shadow-xl: 0px 12px 24px 0px hsl(0 0% 0% / 0.55), 0px 8px 16px -8px hsl(0 0% 0% / 0.35);
+  --shadow-2xl: 0px 24px 48px 0px hsl(0 0% 0% / 0.7);
+
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(
+    from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(
+    from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(
+    from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(
+    from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(
+    from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(
+    from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(
+    from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha
+  );
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    font-feature-settings: "ss01", "cv11";
+  }
+}
+
+/* Writer-focused editor surface */
+.lumen-prose {
+  font-family: var(--font-serif);
+  line-height: 1.7;
+  font-size: 17px;
+  letter-spacing: -0.003em;
+  color: hsl(var(--foreground));
+  max-width: 720px;
+}
+.lumen-prose h1 {
+  font-size: 1.875rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 1.4em 0 0.6em;
+  line-height: 1.25;
+}
+.lumen-prose h2 {
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 1.4em 0 0.5em;
+  line-height: 1.3;
+}
+.lumen-prose h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin: 1.2em 0 0.4em;
+}
+.lumen-prose p { margin: 0.85em 0; }
+.lumen-prose ul, .lumen-prose ol { margin: 0.85em 0; padding-left: 1.5em; }
+.lumen-prose li { margin: 0.35em 0; }
+.lumen-prose blockquote {
+  margin: 1em 0;
+  padding-left: 1em;
+  border-left: 2px solid hsl(var(--primary) / 0.6);
+  color: hsl(var(--muted-foreground));
+  font-style: italic;
+}
+.lumen-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: hsl(var(--muted));
+  padding: 0.12em 0.4em;
+  border-radius: 4px;
+}
+.lumen-prose pre {
+  font-family: var(--font-mono);
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  padding: 1em;
+  overflow-x: auto;
+  font-size: 0.85em;
+  line-height: 1.55;
+}
+.lumen-prose pre code {
+  background: transparent;
+  padding: 0;
+}
+.lumen-prose a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.lumen-prose hr {
+  border: none;
+  border-top: 1px solid hsl(var(--border));
+  margin: 2em 0;
+}
+.lumen-prose table {
+  border-collapse: collapse;
+  margin: 1em 0;
+  font-size: 0.94em;
+}
+.lumen-prose th, .lumen-prose td {
+  border: 1px solid hsl(var(--border));
+  padding: 0.45em 0.7em;
+}
+.lumen-prose th { background: hsl(var(--muted)); font-weight: 600; }
+
+.lumen-textarea {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  line-height: 1.65;
+  letter-spacing: 0;
+  color: hsl(var(--foreground));
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.lumen-textarea::placeholder { color: hsl(var(--muted-foreground) / 0.7); }
+
+/* Subtle scrollbars */
+.lumen-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.lumen-scroll::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.lumen-scroll::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground) / 0.5); background-clip: padding-box; border: 2px solid transparent; }
+
+@layer utilities {
+  input[type='search']::-webkit-search-cancel-button {
+    @apply hidden;
+  }
+
+  [contenteditable][data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+
+  .no-default-hover-elevate {}
+  .no-default-active-elevate {}
+
+  .toggle-elevate::before,
+  .toggle-elevate-2::before {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    border-radius: inherit;
+    z-index: -1;
+  }
+
+  .toggle-elevate.toggle-elevated::before {
+    background-color: var(--elevate-2);
+  }
+
+  .border.toggle-elevate::before {
+    inset: -1px;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate),
+  .active-elevate:not(.no-default-active-elevate),
+  .hover-elevate-2:not(.no-default-hover-elevate),
+  .active-elevate-2:not(.no-default-active-elevate) {
+    position: relative;
+    z-index: 0;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate)::after,
+  .active-elevate:not(.no-default-active-elevate)::after,
+  .hover-elevate-2:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:not(.no-default-active-elevate)::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    border-radius: inherit;
+    z-index: 999;
+  }
+
+  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-1);
+  }
+
+  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-2);
+  }
+
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
+    inset: -1px;
+  }
+}
+
+/* AI chat typing indicator */
+@keyframes lumenDot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-1px); }
+}
+
+/* Chat-scoped tighter prose */
+.lumen-chat-prose p { margin: 0.4em 0; }
+.lumen-chat-prose ul, .lumen-chat-prose ol { margin: 0.4em 0; padding-left: 1.25em; }
+.lumen-chat-prose li { margin: 0.18em 0; }
+.lumen-chat-prose h1, .lumen-chat-prose h2, .lumen-chat-prose h3 { margin: 0.6em 0 0.3em; font-size: 1em; }
+.lumen-chat-prose pre { margin: 0.5em 0; padding: 0.6em 0.7em; }
+.lumen-chat-prose code { font-size: 0.85em; }
+.lumen-chat-prose > *:first-child { margin-top: 0; }
+.lumen-chat-prose > *:last-child { margin-bottom: 0; }
