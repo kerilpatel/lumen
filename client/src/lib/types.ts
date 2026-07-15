@@ -8,32 +8,23 @@ export type {
   UpdateFolder,
   UpdateDocument,
   UpdateSettings,
-  ChatRequest,
   ChatImage,
   ChatMessageInput,
+  ChatRequest,
+  ProviderCreds,
+  EditRequest,
 } from "@shared/schema";
 
-export interface SettingsWithFlags {
-  id: string;
-  openaiKey: string | null;
-  anthropicKey: string | null;
-  preferredProvider: "openai" | "anthropic";
-  preferredModel: string;
-  hasOpenaiKey: boolean;
-  hasAnthropicKey: boolean;
-}
-
-export interface SearchResult {
-  id: string;
-  folderId: string | null;
-  title: string;
-  content: string;
-  updatedAt: string | number | Date;
-  snippet: string;
-}
+export type { SettingsWithFlags, SearchResult } from "./storage";
 
 export interface AIChatResponse {
   result?: string;
+  needsClarification?: boolean;
+  questions?: string[];
+}
+
+export interface AIEditResponse {
+  newContent?: string;
   needsClarification?: boolean;
   questions?: string[];
 }

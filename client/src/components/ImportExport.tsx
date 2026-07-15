@@ -9,7 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
+import * as storage from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import type { Document } from "@/lib/types";
 
@@ -36,8 +37,7 @@ export function ImportExport({ currentDoc }: ImportExportProps) {
 
   const exportWorkspace = async () => {
     try {
-      const res = await apiRequest("POST", "/api/export/workspace");
-      const data = await res.json();
+      const data = await storage.exportWorkspace();
       triggerDownload(
         `lumen-workspace-${new Date().toISOString().slice(0, 10)}.json`,
         JSON.stringify(data, null, 2),
@@ -65,7 +65,10 @@ export function ImportExport({ currentDoc }: ImportExportProps) {
     try {
       const text = await file.text();
       const parsed = JSON.parse(text);
-      await apiRequest("POST", "/api/import/workspace", parsed);
+      await storage.importWorkspace({
+        folders: Array.isArray(parsed.folders) ? parsed.folders : [],
+        documents: Array.isArray(parsed.documents) ? parsed.documents : [],
+      });
       queryClient.invalidateQueries({ queryKey: ["/api/folders"] });
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       toast({ title: "Workspace imported" });
@@ -81,7 +84,7 @@ export function ImportExport({ currentDoc }: ImportExportProps) {
     try {
       const text = await file.text();
       const title = file.name.replace(/\.md$/i, "").replace(/_/g, " ");
-      await apiRequest("POST", "/api/documents", { title, content: text, folderId: null });
+      await storage.createDocument({ title, content: text, folderId: null });
       queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
       toast({ title: `Imported "${title}"` });
     } catch (err) {

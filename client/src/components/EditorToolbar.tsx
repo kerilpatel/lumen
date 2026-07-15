@@ -1,4 +1,4 @@
-import { RefObject, useCallback, useEffect, useRef } from "react";
+import { RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -21,9 +21,10 @@ import {
   Table,
   Link as LinkIcon,
   Image as ImageIcon,
+  Search,
 } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { FindReplaceBar } from "./FindReplaceBar";
 
 interface EditorToolbarProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -42,6 +43,7 @@ const MAX_HISTORY = 50;
 export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarProps) {
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
 
   const historyRef = useRef<HistoryEntry[]>([]);
   const futureRef = useRef<HistoryEntry[]>([]);
@@ -267,9 +269,6 @@ export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarPro
       // Also create a new doc as the import flow did before? The spec says "insert file contents at cursor".
       // We just insert; document autosave will persist.
       toast({ title: `Inserted "${file.name}"` });
-      // Avoid unused import warning
-      void apiRequest;
-      void queryClient;
     } catch (err) {
       toast({
         title: "Import failed",
@@ -277,6 +276,17 @@ export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarPro
         variant: "destructive",
       });
     }
+  };
+
+  // Find/replace
+  const handleFindNavigate = (start: number, end: number) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    ta.setSelectionRange(start, end);
+  };
+  const handleFindReplace = (next: string, cursor: { start: number; end: number }) => {
+    applyEdit(next, cursor.start, cursor.end);
   };
 
   // Keyboard shortcuts on the textarea
@@ -296,6 +306,9 @@ export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarPro
       } else if (k === "k") {
         e.preventDefault();
         insertLink();
+      } else if (k === "f") {
+        e.preventDefault();
+        setFindOpen(true);
       } else if (k === "z" && !e.shiftKey) {
         e.preventDefault();
         undo();
@@ -347,7 +360,7 @@ export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarPro
 
   return (
     <div
-      className="flex items-center gap-0.5 px-3 py-1.5 border-b border-border bg-background"
+      className="relative flex items-center gap-0.5 px-3 py-1.5 border-b border-border bg-background"
       data-testid="editor-toolbar"
     >
       <input
@@ -412,6 +425,24 @@ export function EditorToolbar({ textareaRef, value, onChange }: EditorToolbarPro
       <ToolButton label="Image" onClick={insertImage} testId="button-toolbar-image">
         <ImageIcon className="h-4 w-4" />
       </ToolButton>
+      <Separator />
+      <ToolButton
+        label="Find and replace"
+        shortcut={`${mod}F`}
+        onClick={() => setFindOpen((o) => !o)}
+        testId="button-toolbar-find"
+      >
+        <Search className="h-4 w-4" />
+      </ToolButton>
+
+      {findOpen && (
+        <FindReplaceBar
+          content={value}
+          onNavigate={handleFindNavigate}
+          onReplace={handleFindReplace}
+          onClose={() => setFindOpen(false)}
+        />
+      )}
     </div>
   );
 }

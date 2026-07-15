@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams, useLocation } from "wouter";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
+import * as storage from "@/lib/storage";
 import type { Document } from "@/lib/types";
 import { Sidebar } from "@/components/Sidebar";
 import { MarkdownEditor } from "@/components/MarkdownEditor";
@@ -41,6 +42,7 @@ export default function Editor() {
   const [localContent, setLocalContent] = useState("");
   const [localTitle, setLocalTitle] = useState("");
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const isHydratingRef = useRef(false);
 
   // Fetch all documents to determine the default selected doc when no id
   const docsListQ = useQuery<Document[]>({ queryKey: ["/api/documents"] });
@@ -48,16 +50,13 @@ export default function Editor() {
 
   const docQ = useQuery<Document>({
     queryKey: ["/api/documents", activeId],
-    queryFn: async () => {
-      const res = await apiRequest("GET", `/api/documents/${activeId}`);
-      return res.json();
-    },
     enabled: !!activeId,
   });
 
   // When active doc changes, hydrate local editor state
   useEffect(() => {
     if (docQ.data) {
+      isHydratingRef.current = true;
       setLocalContent(docQ.data.content);
       setLocalTitle(docQ.data.title);
       setSaveState("idle");
@@ -65,10 +64,8 @@ export default function Editor() {
   }, [docQ.data?.id]);
 
   const patchDoc = useMutation({
-    mutationFn: async (vars: { id: string; data: { title?: string; content?: string } }) => {
-      const res = await apiRequest("PATCH", `/api/documents/${vars.id}`, vars.data);
-      return res.json();
-    },
+    mutationFn: (vars: { id: string; data: { title?: string; content?: string } }) =>
+      storage.updateDocument(vars.id, vars.data),
     onSuccess: () => {
       setSaveState("saved");
       queryClient.invalidateQueries({ queryKey: ["/api/documents"], exact: false });
@@ -78,6 +75,10 @@ export default function Editor() {
   // Debounced autosave for content
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
+    if (isHydratingRef.current) {
+      isHydratingRef.current = false;
+      return;
+    }
     if (!activeId || !docQ.data) return;
     if (localContent === docQ.data.content) return;
     setSaveState("saving");
@@ -136,7 +137,7 @@ export default function Editor() {
   const selectDoc = (id: string) => navigate(`/d/${id}`);
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-background text-foreground overflow-hidden">
+    <div className="flex flex-col h-full w-full bg-background text-foreground overflow-hidden">
       {/* Top bar */}
       <header className="flex items-center gap-2 px-3 h-12 border-b border-border bg-background/80 backdrop-blur-sm shrink-0">
         <Button
@@ -218,7 +219,9 @@ export default function Editor() {
         )}
 
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-          {activeId && docQ.data ? (
+          {docsListQ.isLoading || (activeId && docQ.isLoading) ? (
+            <EditorLoadingState />
+          ) : activeId && docQ.data ? (
             <MarkdownEditor
               key={activeId}
               content={localContent}
@@ -227,8 +230,7 @@ export default function Editor() {
             />
           ) : (
             <EmptyEditorState onNew={async () => {
-              const res = await apiRequest("POST", "/api/documents", { title: "Untitled", content: "", folderId: null });
-              const doc = await res.json();
+              const doc = await storage.createDocument({ title: "Untitled", content: "", folderId: null });
               queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
               navigate(`/d/${doc.id}`);
             }} />
@@ -247,10 +249,19 @@ export default function Editor() {
               selection={selection}
               onClose={() => setShowAI(false)}
               onInsertToDoc={handleInsertFromChat}
+              onApplyEdit={(newContent) => setLocalContent(newContent)}
             />
           </aside>
         )}
       </div>
+    </div>
+  );
+}
+
+function EditorLoadingState() {
+  return (
+    <div className="flex-1 flex items-center justify-center px-6" data-testid="text-editor-loading">
+      <span className="text-xs text-muted-foreground">Loading…</span>
     </div>
   );
 }

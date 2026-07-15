@@ -1,23 +1,26 @@
-import type { Express, Request, Response } from "express";
+import type { Express, Response } from "express";
 import type { Server } from "node:http";
-import { storage } from "./storage";
-import {
-  insertFolderSchema,
-  updateFolderSchema,
-  insertDocumentSchema,
-  updateDocumentSchema,
-  updateSettingsSchema,
-  chatRequestSchema,
-} from "@shared/schema";
+import rateLimit from "express-rate-limit";
+import { chatRequestSchema, editRequestSchema } from "@shared/schema";
 import { getProvider } from "./lib/providers";
 import { checkClarification } from "./lib/providers/guardrail";
-import type { ChatMessage } from "./lib/providers/types";
+import type { ChatMessage, LLMProvider } from "./lib/providers/types";
+
+// Interactive use (clicking Summarize/Edit, chatting) never comes close to this;
+// it exists to stop a script from hammering the proxy or running up someone's
+// provider bill via repeated large-image requests.
+const aiLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 function fail(res: Response, status: number, message: string) {
   return res.status(status).json({ message });
 }
 
-function buildSystemPrompt(
+function buildChatSystemPrompt(
   context: { selectedText?: string; fullDoc?: string; docTitle?: string },
   presetAction?: "summarize" | "qa",
   clarificationAnswers?: string[],
@@ -58,115 +61,59 @@ function buildSystemPrompt(
   return base + preset + ctx + clarif;
 }
 
+const EDIT_SYSTEM = `You are an editor. Return ONLY the complete updated document body in Markdown. No preamble, no explanation, no code fences, no surrounding quotes. The output you produce will REPLACE the current document verbatim. Preserve the author's voice unless the instruction explicitly asks you to change tone. Keep the structure clean (proper headings, lists, paragraphs).`;
+
+function buildEditUserPrompt(
+  instruction: string,
+  currentDoc: string,
+  docTitle: string | undefined,
+  clarificationAnswers?: string[],
+): string {
+  const clarif =
+    clarificationAnswers && clarificationAnswers.filter((a) => a.trim()).length > 0
+      ? `\n\nClarifications from the author:\n${clarificationAnswers.map((a, i) => `${i + 1}. ${a}`).join("\n")}`
+      : "";
+  return `Instruction: ${instruction}${clarif}
+
+${docTitle ? `Document title: ${docTitle}\n` : ""}Current document body (Markdown):
+"""
+${currentDoc}
+"""
+
+Return ONLY the rewritten document body in Markdown. Nothing else.`;
+}
+
+function stripCodeFence(raw: string): string {
+  let s = raw.trim();
+  if (s.startsWith("```")) {
+    s = s.replace(/^```(?:markdown|md)?\s*\n?/i, "");
+    s = s.replace(/\n?```\s*$/i, "");
+  }
+  return s.trim();
+}
+
+function instantiateProvider(
+  res: Response,
+  creds: { provider: "openai" | "anthropic"; apiKey: string; model: string },
+): LLMProvider | null {
+  try {
+    return getProvider(creds.provider, creds.apiKey, creds.model);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to initialize provider";
+    fail(res, 500, message);
+    return null;
+  }
+}
+
 export async function registerRoutes(httpServer: Server, app: Express): Promise<Server> {
-  // ---------- Folders ----------
-  app.get("/api/folders", async (_req, res) => {
-    res.json(await storage.listFolders());
-  });
-
-  app.post("/api/folders", async (req, res) => {
-    const parsed = insertFolderSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.message);
-    res.json(await storage.createFolder(parsed.data));
-  });
-
-  app.patch("/api/folders/:id", async (req, res) => {
-    const parsed = updateFolderSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.message);
-    const updated = await storage.updateFolder(req.params.id, parsed.data);
-    if (!updated) return fail(res, 404, "Folder not found");
-    res.json(updated);
-  });
-
-  app.delete("/api/folders/:id", async (req, res) => {
-    await storage.deleteFolder(req.params.id);
-    res.json({ ok: true });
-  });
-
-  // ---------- Documents ----------
-  app.get("/api/documents", async (req: Request, res) => {
-    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-    if (q.length > 0) {
-      return res.json(await storage.searchDocuments(q));
-    }
-    let folderId: string | null | undefined = undefined;
-    if (typeof req.query.folderId === "string") {
-      folderId = req.query.folderId === "" || req.query.folderId === "null" ? null : req.query.folderId;
-    }
-    res.json(await storage.listDocuments(folderId));
-  });
-
-  app.get("/api/documents/:id", async (req, res) => {
-    const doc = await storage.getDocument(req.params.id);
-    if (!doc) return fail(res, 404, "Document not found");
-    res.json(doc);
-  });
-
-  app.post("/api/documents", async (req, res) => {
-    const parsed = insertDocumentSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.message);
-    res.json(await storage.createDocument(parsed.data));
-  });
-
-  app.patch("/api/documents/:id", async (req, res) => {
-    const parsed = updateDocumentSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.message);
-    const updated = await storage.updateDocument(req.params.id, parsed.data);
-    if (!updated) return fail(res, 404, "Document not found");
-    res.json(updated);
-  });
-
-  app.delete("/api/documents/:id", async (req, res) => {
-    await storage.deleteDocument(req.params.id);
-    res.json({ ok: true });
-  });
-
-  // ---------- Settings ----------
-  app.get("/api/settings", async (_req, res) => {
-    const s = await storage.getSettings();
-    // Return a "has key" flag for UX without exposing keys to network logs
-    res.json({
-      ...s,
-      hasOpenaiKey: Boolean(s.openaiKey && s.openaiKey.length > 0),
-      hasAnthropicKey: Boolean(s.anthropicKey && s.anthropicKey.length > 0),
-    });
-  });
-
-  app.put("/api/settings", async (req, res) => {
-    const parsed = updateSettingsSchema.safeParse(req.body);
-    if (!parsed.success) return fail(res, 400, parsed.error.message);
-    const updated = await storage.updateSettings(parsed.data);
-    res.json({
-      ...updated,
-      hasOpenaiKey: Boolean(updated.openaiKey && updated.openaiKey.length > 0),
-      hasAnthropicKey: Boolean(updated.anthropicKey && updated.anthropicKey.length > 0),
-    });
-  });
-
   // ---------- AI Chat ----------
-  app.post("/api/ai/chat", async (req, res) => {
+  app.post("/api/ai/chat", aiLimiter, async (req, res) => {
     const parsed = chatRequestSchema.safeParse(req.body);
     if (!parsed.success) return fail(res, 400, parsed.error.message);
-    const { messages, context, presetAction, clarificationAnswers } = parsed.data;
+    const { messages, context, presetAction, clarificationAnswers, creds } = parsed.data;
 
-    const settings = await storage.getSettings();
-    const providerName = settings.preferredProvider as "openai" | "anthropic";
-    const apiKey = providerName === "openai" ? settings.openaiKey : settings.anthropicKey;
-    if (!apiKey) {
-      return fail(
-        res,
-        400,
-        `No API key configured for ${providerName}. Add your key in Settings.`,
-      );
-    }
-
-    let provider;
-    try {
-      provider = getProvider(providerName, apiKey, settings.preferredModel);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to initialize provider";
-      return fail(res, 500, message);
-    }
+    const provider = instantiateProvider(res, creds);
+    if (!provider) return;
 
     const latestUser = [...messages].reverse().find((m) => m.role === "user");
     const latestUserContent = latestUser?.content ?? "";
@@ -190,8 +137,7 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
       }
     }
 
-    // Build system prompt with document context block.
-    const sys = buildSystemPrompt(context, presetAction, clarificationAnswers);
+    const sys = buildChatSystemPrompt(context, presetAction, clarificationAnswers);
 
     const chatMessages: ChatMessage[] = [
       { role: "system", content: sys },
@@ -214,18 +160,59 @@ export async function registerRoutes(httpServer: Server, app: Express): Promise<
     }
   });
 
-  // ---------- Workspace import/export ----------
-  app.post("/api/export/workspace", async (_req, res) => {
-    res.json(await storage.exportWorkspace());
+  // ---------- AI Edit (whole-document rewrite with diff preview) ----------
+  app.post("/api/ai/edit", aiLimiter, async (req, res) => {
+    const parsed = editRequestSchema.safeParse(req.body);
+    if (!parsed.success) return fail(res, 400, parsed.error.message);
+    const { instruction, currentDoc, docTitle, images, clarificationAnswers, creds } = parsed.data;
+
+    const provider = instantiateProvider(res, creds);
+    if (!provider) return;
+
+    // Guardrail — forced on edit mode (content overwrite), skipped if user already answered clarifications.
+    if (!clarificationAnswers || clarificationAnswers.length === 0) {
+      try {
+        const check = await checkClarification({
+          latestUserMessage: instruction,
+          presetAction: undefined,
+          hasSelection: false,
+          fullDocLength: currentDoc.length,
+          provider,
+        });
+        if (check.needsClarification) {
+          return res.json({ needsClarification: true, questions: check.questions });
+        }
+      } catch (err) {
+        console.warn("Edit guardrail soft-failed:", err);
+      }
+    }
+
+    const userPrompt = buildEditUserPrompt(instruction, currentDoc, docTitle, clarificationAnswers);
+
+    const editMessages: ChatMessage[] = [
+      { role: "system", content: EDIT_SYSTEM },
+      {
+        role: "user",
+        content: userPrompt,
+        images: images && images.length > 0 ? images : undefined,
+      },
+    ];
+
+    try {
+      const raw = await provider.chat(editMessages, {
+        temperature: 0.3,
+        maxTokens: 4000,
+      });
+      const newContent = stripCodeFence(raw);
+      return res.json({ newContent });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Edit failed";
+      return fail(res, 500, message);
+    }
   });
 
-  app.post("/api/import/workspace", async (req, res) => {
-    const body = req.body as { folders?: unknown; documents?: unknown };
-    if (!body || typeof body !== "object") return fail(res, 400, "Invalid payload");
-    await storage.importWorkspace({
-      folders: Array.isArray(body.folders) ? (body.folders as never[]) : [],
-      documents: Array.isArray(body.documents) ? (body.documents as never[]) : [],
-    });
+  // Health check
+  app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
   });
 

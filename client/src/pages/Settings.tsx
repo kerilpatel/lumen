@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { queryClient } from "@/lib/queryClient";
+import * as storage from "@/lib/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -42,13 +43,11 @@ export default function Settings() {
   }, [settingsQ.data]);
 
   const saveMutation = useMutation({
-    mutationFn: async (payload: Partial<{ openaiKey: string | null; anthropicKey: string | null; preferredProvider: "openai" | "anthropic"; preferredModel: string }>) => {
-      const res = await apiRequest("PUT", "/api/settings", payload);
-      return res.json();
-    },
+    mutationFn: (payload: Partial<{ openaiKey: string | null; anthropicKey: string | null; preferredProvider: "openai" | "anthropic"; preferredModel: string }>) =>
+      storage.updateSettings(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
-      toast({ title: "Settings saved", description: "Your changes are stored in the local database." });
+      toast({ title: "Settings saved", description: "Stored locally in your browser." });
     },
     onError: (err) => {
       toast({ title: "Save failed", description: err instanceof Error ? err.message : "", variant: "destructive" });
@@ -70,7 +69,7 @@ export default function Settings() {
   const handleClearAnthropic = () => saveMutation.mutate({ anthropicKey: null });
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="h-full overflow-y-auto bg-background text-foreground">
       <header className="flex items-center gap-2 px-3 h-12 border-b border-border bg-background/80 backdrop-blur-sm">
         <Link href="/">
           <Button variant="ghost" size="sm" className="h-8 gap-1.5" data-testid="button-back-to-editor">
@@ -88,7 +87,7 @@ export default function Settings() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight" style={{ fontFamily: "var(--font-serif)" }}>Settings</h1>
           <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-            Bring your own API key. Lumen uses it server-side to call your chosen provider. Keys are stored in this app's local SQLite database — they are never sent anywhere except the provider you select.
+            Bring your own API key. Lumen uses it to call your chosen provider. Keys are stored in this browser's IndexedDB — they never leave your machine, except as the auth header when you run an AI action.
           </p>
         </div>
 
@@ -210,7 +209,7 @@ export default function Settings() {
           <ShieldCheck className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           <div>
             <div className="font-medium text-foreground mb-0.5">Where your keys live</div>
-            Keys are persisted in Lumen's local SQLite database (<code className="px-1 py-0.5 rounded bg-background text-[11px]">data.db</code>) on the server that hosts this app. They never reach your browser after being saved and are only transmitted to the provider you select when you run an AI action.
+            Keys are persisted in your browser's IndexedDB (database <code className="px-1 py-0.5 rounded bg-background text-[11px]">LumenDB</code>). They never reach Lumen's server. When you run an AI action, the key is forwarded once through the AI proxy to your selected provider and is not stored anywhere else.
           </div>
         </div>
       </main>

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express, { Response, NextFunction } from 'express';
 import type { Request } from 'express';
+import rateLimit from "express-rate-limit";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "node:http";
@@ -25,6 +26,18 @@ app.use(
 );
 
 app.use(express.urlencoded({ limit: "25mb", extended: false }));
+
+// Coarse, IP-based backstop against resource-exhaustion (large-payload spam, etc.)
+// across the whole API. The AI routes get a tighter limit of their own in routes.ts.
+app.use(
+  "/api",
+  rateLimit({
+    windowMs: 60_000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+  }),
+);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {

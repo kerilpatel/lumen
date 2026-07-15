@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { Document, Folder, SearchResult } from "@/lib/types";
+import { queryClient } from "@/lib/queryClient";
+import * as storage from "@/lib/storage";
+import type { SearchResult } from "@/lib/storage";
+import type { Document, Folder } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -117,6 +119,13 @@ function descendantSet(folders: Folder[], rootId: string): Set<string> {
   return out;
 }
 
+function invalidateDocs() {
+  queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+}
+function invalidateFolders() {
+  queryClient.invalidateQueries({ queryKey: ["/api/folders"] });
+}
+
 export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -128,21 +137,14 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
   const docsQ = useQuery<Document[]>({ queryKey: ["/api/documents"] });
   const searchQ = useQuery<SearchResult[]>({
     queryKey: ["/api/documents", { q: search }],
-    queryFn: async () => {
-      const res = await apiRequest("GET", `/api/documents?q=${encodeURIComponent(search)}`);
-      return res.json();
-    },
     enabled: search.trim().length > 0,
   });
 
   const createFolder = useMutation({
-    mutationFn: async (vars: { name: string; parentId: string | null }) => {
-      const res = await apiRequest("POST", "/api/folders", vars);
-      return res.json();
-    },
+    mutationFn: (vars: { name: string; parentId: string | null }) =>
+      storage.createFolder(vars),
     onSuccess: (newFolder: Folder) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/folders"] });
-      // Auto-expand the new folder and (if nested) its parent.
+      invalidateFolders();
       setExpanded((e) => ({
         ...e,
         [newFolder.id]: true,
@@ -152,13 +154,10 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
   });
 
   const createDoc = useMutation({
-    mutationFn: async (vars: { folderId: string | null; title: string }) => {
-      const res = await apiRequest("POST", "/api/documents", { ...vars, content: "" });
-      return res.json();
-    },
+    mutationFn: (vars: { folderId: string | null; title: string }) =>
+      storage.createDocument({ ...vars, content: "" }),
     onSuccess: (doc: Document) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
-      // Auto-expand the containing folder so the new doc is visible.
+      invalidateDocs();
       if (doc.folderId) {
         setExpanded((e) => ({ ...e, [doc.folderId as string]: true }));
       }
@@ -167,70 +166,143 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
   });
 
   const renameFolder = useMutation({
-    mutationFn: async (vars: { id: string; name: string }) => {
-      const res = await apiRequest("PATCH", `/api/folders/${vars.id}`, { name: vars.name });
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/folders"] }),
+    mutationFn: (vars: { id: string; name: string }) =>
+      storage.updateFolder(vars.id, { name: vars.name }),
+    onSuccess: () => invalidateFolders(),
   });
 
   const renameDoc = useMutation({
-    mutationFn: async (vars: { id: string; title: string }) => {
-      const res = await apiRequest("PATCH", `/api/documents/${vars.id}`, { title: vars.title });
-      return res.json();
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/documents"] }),
+    mutationFn: (vars: { id: string; title: string }) =>
+      storage.updateDocument(vars.id, { title: vars.title }),
+    onSuccess: () => invalidateDocs(),
   });
 
   const moveDoc = useMutation({
-    mutationFn: async (vars: { id: string; folderId: string | null }) => {
-      const res = await apiRequest("PATCH", `/api/documents/${vars.id}`, { folderId: vars.folderId });
-      return res.json();
-    },
-    onSuccess: (doc: Document) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
-      if (doc.folderId) {
+    mutationFn: (vars: { id: string; folderId: string | null }) =>
+      storage.updateDocument(vars.id, { folderId: vars.folderId }),
+    onSuccess: (doc) => {
+      invalidateDocs();
+      if (doc?.folderId) {
         setExpanded((e) => ({ ...e, [doc.folderId as string]: true }));
       }
     },
   });
 
   const moveFolder = useMutation({
-    mutationFn: async (vars: { id: string; parentId: string | null }) => {
-      const res = await apiRequest("PATCH", `/api/folders/${vars.id}`, { parentId: vars.parentId });
-      return res.json();
-    },
-    onSuccess: (folder: Folder) => {
-      queryClient.invalidateQueries({ queryKey: ["/api/folders"] });
-      if (folder.parentId) {
+    mutationFn: (vars: { id: string; parentId: string | null }) =>
+      storage.updateFolder(vars.id, { parentId: vars.parentId }),
+    onSuccess: (folder) => {
+      invalidateFolders();
+      if (folder?.parentId) {
         setExpanded((e) => ({ ...e, [folder.parentId as string]: true }));
       }
     },
   });
 
   const deleteFolder = useMutation({
-    mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/folders/${id}`);
-    },
+    mutationFn: (id: string) => storage.deleteFolder(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/folders"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/documents"] });
+      invalidateFolders();
+      invalidateDocs();
     },
   });
 
   const deleteDoc = useMutation({
-    mutationFn: async (id: string) => {
-      await apiRequest("DELETE", `/api/documents/${id}`);
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/documents"] }),
+    mutationFn: (id: string) => storage.deleteDocument(id),
+    onSuccess: () => invalidateDocs(),
   });
 
   const tree = useMemo(() => buildTree(foldersQ.data ?? [], docsQ.data ?? []), [foldersQ.data, docsQ.data]);
   const flatFolders = useMemo(() => flattenFolders(foldersQ.data ?? []), [foldersQ.data]);
   const isLoading = foldersQ.isLoading || docsQ.isLoading;
 
+  // ---------- Keyboard-navigable tree (WAI-ARIA treeview pattern, single-select) ----------
+
+  interface FlatTreeItem {
+    id: string;
+    type: "folder" | "doc";
+    parentId: string | null;
+  }
+
+  const flatItems = useMemo<FlatTreeItem[]>(() => {
+    const items: FlatTreeItem[] = [];
+    const walk = (node: FolderNode, parentId: string | null) => {
+      items.push({ id: node.id, type: "folder", parentId });
+      const isOpen = expanded[node.id] ?? true;
+      if (isOpen) {
+        node.children.forEach((c) => walk(c, node.id));
+        node.docs.forEach((d) => items.push({ id: d.id, type: "doc", parentId: node.id }));
+      }
+    };
+    tree.roots.forEach((r) => walk(r, null));
+    tree.orphans.forEach((d) => items.push({ id: d.id, type: "doc", parentId: null }));
+    return items;
+  }, [tree, expanded]);
+
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const setRowRef = (id: string) => (el: HTMLDivElement | null) => {
+    if (el) rowRefs.current.set(id, el);
+    else rowRefs.current.delete(id);
+  };
+
+  // Roving tabindex target: prefer the last-focused row, then the active doc, then the first row.
+  const tabbableId = useMemo(() => {
+    if (focusedId && flatItems.some((it) => it.id === focusedId)) return focusedId;
+    if (activeDocId && flatItems.some((it) => it.id === activeDocId)) return activeDocId;
+    return flatItems[0]?.id ?? null;
+  }, [focusedId, activeDocId, flatItems]);
+
+  const focusItem = (id: string) => {
+    setFocusedId(id);
+    rowRefs.current.get(id)?.focus();
+  };
+
+  const handleTreeKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentId = tabbableId;
+    if (!currentId) return;
+    const idx = flatItems.findIndex((it) => it.id === currentId);
+    if (idx === -1) return;
+    const current = flatItems[idx];
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const next = flatItems[idx + 1];
+      if (next) focusItem(next.id);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = flatItems[idx - 1];
+      if (prev) focusItem(prev.id);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      if (current.type === "folder") {
+        const isOpen = expanded[current.id] ?? true;
+        if (!isOpen) {
+          setExpanded((ex) => ({ ...ex, [current.id]: true }));
+        } else {
+          const next = flatItems[idx + 1];
+          if (next && next.parentId === current.id) focusItem(next.id);
+        }
+      }
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      if (current.type === "folder" && (expanded[current.id] ?? true)) {
+        setExpanded((ex) => ({ ...ex, [current.id]: false }));
+      } else if (current.parentId) {
+        focusItem(current.parentId);
+      }
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (current.type === "folder") {
+        setExpanded((ex) => ({ ...ex, [current.id]: !(ex[current.id] ?? true) }));
+      } else {
+        setFocusedId(current.id);
+        onSelectDoc(current.id);
+      }
+    }
+  };
+
   const openNewFolderDialog = (parentId: string | null) => {
-    // Auto-expand the parent so the new folder is visible once created.
     if (parentId) setExpanded((e) => ({ ...e, [parentId]: true }));
     setCreatingFolder({ parentId, name: "" });
   };
@@ -341,11 +413,16 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
   const renderDoc = (doc: Document, depth: number) => (
     <div
       key={doc.id}
-      className={`group flex items-center gap-1.5 rounded-md py-1 px-1.5 cursor-pointer hover-elevate ${
+      ref={setRowRef(doc.id)}
+      role="treeitem"
+      aria-selected={activeDocId === doc.id}
+      tabIndex={tabbableId === doc.id ? 0 : -1}
+      className={`group flex items-center gap-1.5 rounded-md py-1 px-1.5 cursor-pointer hover-elevate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${
         activeDocId === doc.id ? "bg-sidebar-accent text-sidebar-accent-foreground" : ""
       }`}
       style={{ paddingLeft: `${depth * 14 + 6}px` }}
-      onClick={() => onSelectDoc(doc.id)}
+      onClick={() => { setFocusedId(doc.id); onSelectDoc(doc.id); }}
+      onFocus={() => setFocusedId(doc.id)}
       data-testid={`item-doc-${doc.id}`}
     >
       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -389,9 +466,14 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
     return (
       <div key={node.id}>
         <div
-          className="group flex items-center gap-1 rounded-md py-1 px-1.5 cursor-pointer hover-elevate"
+          ref={setRowRef(node.id)}
+          role="treeitem"
+          aria-expanded={isOpen}
+          tabIndex={tabbableId === node.id ? 0 : -1}
+          className="group flex items-center gap-1 rounded-md py-1 px-1.5 cursor-pointer hover-elevate focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           style={{ paddingLeft: `${depth * 14 + 2}px` }}
-          onClick={() => setExpanded((e) => ({ ...e, [node.id]: !isOpen }))}
+          onClick={() => { setFocusedId(node.id); setExpanded((e) => ({ ...e, [node.id]: !isOpen })); }}
+          onFocus={() => setFocusedId(node.id)}
           data-testid={`item-folder-${node.id}`}
         >
           <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`} />
@@ -440,7 +522,7 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
           </DropdownMenu>
         </div>
         {isOpen && (
-          <div>
+          <div role="group">
             {node.children.map((c) => renderFolder(c, depth + 1))}
             {node.docs.map((d) => renderDoc(d, depth + 1))}
           </div>
@@ -524,7 +606,12 @@ export function Sidebar({ activeDocId, onSelectDoc }: SidebarProps) {
         ) : isLoading ? (
           <div className="text-xs text-muted-foreground px-2 py-2">Loading workspace…</div>
         ) : (
-          <div className="space-y-0.5">
+          <div
+            className="space-y-0.5"
+            role="tree"
+            aria-label="Document folders"
+            onKeyDown={handleTreeKeyDown}
+          >
             {tree.roots.map((r) => renderFolder(r, 0))}
             {tree.orphans.length > 0 && (
               <div className="mt-2">
